@@ -1,50 +1,152 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import MenuCard from "./MenuCard";
-import menuItems from "../data/menu.json";
 import "./Menu.css";
 
-// Available categories
-const categories = [
-  { name: "All", icon: "bi-grid" },
-  { name: "Food", icon: "bi-egg-fried" },
-  { name: "Drinks", icon: "bi-cup-straw" },
-  { name: "Desserts", icon: "bi-cake2" },
-];
+// Backend API
+const API_URL =
+  import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+
+// ========== BACKEND BASE URL ==========
+// Remove /api to access uploaded images
+const BACKEND_URL = API_URL.replace(/\/api\/?$/, "");
+
+// Category icons
+const icons = {
+  food: "bi-egg-fried",
+  drinks: "bi-cup-straw",
+  desserts: "bi-cake2"
+};
 
 function Menu() {
 
-  // Store the selected category
-  const [selectedCategory, setSelectedCategory] = useState("All");
+  // ========== STATES ==========
 
-  // Store the text entered in the search bar
-const [searchTerm, setSearchTerm] = useState("");
+  const [menuItems, setMenuItems] = useState([]);
+  const [categories, setCategories] = useState([]);
 
- 
-// Filter items by category AND search text
-const filteredItems = menuItems.filter((item) => {
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [searchTerm, setSearchTerm] = useState("");
 
-  // Check category
-  const matchesCategory =
-    selectedCategory === "All" ||
-    item.category === selectedCategory;
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  // Check product name
-  const matchesSearch = item.name
-    .toLowerCase()
-    .includes(searchTerm.trim().toLowerCase());
+  // ========== GET CATEGORIES FROM MONGODB ==========
 
-  // Both conditions must be true
-  return matchesCategory && matchesSearch;
-});
+  useEffect(() => {
+    let ignore = false;
 
+    const getCategories = async () => {
+      try {
+        const response = await fetch(`${API_URL}/categories`);
+
+        if (!response.ok) {
+          throw new Error("Cannot load categories");
+        }
+
+        const data = await response.json();
+
+        if (!ignore) {
+          setCategories([
+            { name: "All", slug: "all" },
+            ...data
+          ]);
+        }
+
+      } catch (error) {
+        console.error(error);
+      }
+    };
+
+    getCategories();
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  // ========== GET MENU ITEMS FROM MONGODB ==========
+
+  useEffect(() => {
+    let ignore = false;
+
+    const getMenuItems = async () => {
+      setLoading(true);
+      setError("");
+
+      try {
+        // Create URL parameters
+        const params = new URLSearchParams();
+
+        if (selectedCategory !== "all") {
+          params.set("category", selectedCategory);
+        }
+
+        if (searchTerm.trim()) {
+          params.set("search", searchTerm.trim());
+        }
+
+        // Send GET request to Node.js
+        const response = await fetch(
+          `${API_URL}/items?${params.toString()}`
+        );
+
+        if (!response.ok) {
+          throw new Error("Cannot load menu items");
+        }
+
+        const data = await response.json();
+
+        // Convert MongoDB data to MenuCard format
+        if (!ignore) {
+          setMenuItems(
+            data.map((item) => ({
+              ...item,
+
+              // Convert MongoDB _id to id
+              id: item._id,
+
+              // Get category name
+              category: item.category?.name || "",
+
+              // ========== PRODUCT IMAGE URL ==========
+              // Convert uploaded image path to full backend URL
+              image: item.image?.startsWith("/uploads/")
+                ? `${BACKEND_URL}${item.image}`
+                : item.image || ""
+            }))
+          );
+        }
+
+      } catch (error) {
+        if (!ignore) {
+          console.error(error);
+          setError("Failed to load menu items.");
+          setMenuItems([]);
+        }
+
+      } finally {
+        if (!ignore) {
+          setLoading(false);
+        }
+      }
+    };
+
+    getMenuItems();
+
+    return () => {
+      ignore = true;
+    };
+
+  }, [selectedCategory, searchTerm]);
+
+  // ========== JSX ==========
 
   return (
     <section className="crave-menu" id="menu">
       <div className="container">
 
-        {/* ========== MENU HEADER ========== */}
-
+        {/* MENU HEADER */}
         <div className="menu-header">
           <div>
             <h2>
@@ -57,66 +159,77 @@ const filteredItems = menuItems.filter((item) => {
             </p>
           </div>
 
-          
-{/* ========== SEARCH BAR ========== */}
+          {/* SEARCH BAR */}
+          <div className="menu-search">
+            <i className="bi bi-search"></i>
 
-<div className="menu-search">
-  <i className="bi bi-search"></i>
-
-  <input
-    type="text"
-    placeholder="Search menu items..."
-    aria-label="Search menu items"
-    value={searchTerm}
-    onChange={(e) => setSearchTerm(e.target.value)}
-  />
-</div>
-
+            <input
+              type="text"
+              placeholder="Search menu items..."
+              aria-label="Search menu items"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
         </div>
 
-        {/* ========== CATEGORIES ========== */}
-
+        {/* CATEGORIES */}
         <div className="menu-categories">
+
           {categories.map((category) => (
             <button
-              key={category.name}
+              key={category.slug}
               type="button"
               className={`category-btn ${
-                selectedCategory === category.name
+                selectedCategory === category.slug
                   ? "active"
                   : ""
               }`}
-              onClick={() =>
-                setSelectedCategory(category.name)
-              }
-              aria-pressed={
-                selectedCategory === category.name
-              }
+              onClick={() => setSelectedCategory(category.slug)}
             >
-              <i className={`bi ${category.icon}`}></i>
+              <i
+                className={`bi ${
+                  icons[category.slug] || "bi-grid"
+                }`}
+              ></i>
+
               {category.name}
             </button>
           ))}
+
         </div>
 
-        {/* ========== MENU CARDS ========== */}
+        {/* MENU CARDS */}
 
-{/* ========== MENU CARDS ========== */}
+        {loading ? (
+          <div className="menu-empty">
+            <p>Loading menu items...</p>
+          </div>
 
-{filteredItems.length > 0 ? (
-  <div className="row g-4">
-    {filteredItems.map((item) => (
-      <MenuCard key={item.id} item={item} />
-    ))}
-  </div>
-) : (
-  <div className="menu-empty">
-    <i className="bi bi-search"></i>
-    <h4>No items found</h4>
-    <p>Try another search or category.</p>
-  </div>
-)}
+        ) : error ? (
+          <div className="menu-empty">
+            <p>{error}</p>
+          </div>
 
+        ) : menuItems.length > 0 ? (
+          <div className="row g-4">
+
+            {menuItems.map((item) => (
+              <MenuCard
+                key={item._id}
+                item={item}
+              />
+            ))}
+
+          </div>
+
+        ) : (
+          <div className="menu-empty">
+            <i className="bi bi-search"></i>
+            <h4>No items found</h4>
+            <p>Try another search or category.</p>
+          </div>
+        )}
 
       </div>
     </section>

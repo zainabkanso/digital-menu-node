@@ -1,0 +1,212 @@
+
+import express from "express";
+import MenuItem from "../models/MenuItem.js";
+import Category from "../models/Category.js";
+import process from "node:process";
+import upload from "../middleware/upload.js"; //(multer)
+import { unlink } from "node:fs/promises"; //(multer)
+
+// Create Express Router
+const router = express.Router();
+
+// ========== GET ALL MENU ITEMS ==========
+// Also supports filtering by category and searching by name
+
+router.get("/", async (req, res) => {
+  try {
+
+    // Get category and search values from URL
+    const { category, search } = req.query;
+
+    // Validate query parameters
+    if (
+      (category !== undefined && typeof category !== "string") ||
+      (search !== undefined && typeof search !== "string")
+    ) {
+      return res.status(400).json({
+        message: "Invalid category or search parameter"
+      });
+    }
+
+    // Empty filter means get all products
+    const filter = {}; // jye 3ibara aan objects kl object ilo id ,name ,slug 
+
+    // ========== FILTER BY CATEGORY ==========
+    if (category && category.trim()) {
+
+      // Find category in MongoDB using its slug
+      const foundCategory = await Category.findOne({ 
+        //hon mnftsh bl Category db aala l slug l hye  l catergory l akhdta mn l url
+        slug: category.trim().toLowerCase()
+      });  
+
+      // Return empty list if category doesn't exist
+      if (!foundCategory) {
+        return res.status(200).json([]);
+      }
+
+      // Get items belonging to this category
+      filter.category = foundCategory._id; //l2no l filter object hatet l id ysir l id ll category l ysir ashal le2i l items 
+    }
+
+    // ========== SEARCH BY PRODUCT NAME ==========
+    if (search && search.trim()) {
+
+      // Escape special regex characters
+      const searchText = search.trim().slice(0, 100);
+      const escapedSearch = searchText.replace(
+        /[.*+?^${}()|[\]\\]/g,
+        "\\$&"
+      );
+
+      filter.name = {
+        $regex: escapedSearch,
+        $options: "i"
+      };
+    }
+
+    // ========== GET PRODUCTS FROM MONGODB ==========
+    const items = await MenuItem.find(filter)
+      .populate("category", "name slug") 
+      .sort({ createdAt: -1 });
+
+    // Send products as JSON
+    res.status(200).json(items);
+
+  } catch (error) {
+
+    console.error("Error fetching menu items:", error.message);
+
+    res.status(500).json({
+      message: "Failed to fetch menu items"
+    });
+  }
+});
+
+
+
+ 
+ // ========== ADD NEW MENU ITEM (POST) ==========
+
+// Remove uploaded image if adding the product fails
+const removeUploadedFile = async (file) => {
+  if (file) {
+    await unlink(file.path).catch(() => {});
+  }
+};
+
+// ========== IMAGE UPLOAD MIDDLEWARE ==========
+const uploadImage = (req, res, next) => {
+  upload.single("image")(req, res, (error) => {
+    if (error) {
+      return res.status(
+        error.code === "LIMIT_FILE_SIZE" ? 413 : 400
+      ).json({
+        message:
+          error.code === "LIMIT_FILE_SIZE"
+            ? "Image must be 5 MB or less."
+            : error.message,
+      });
+    }
+
+    next();
+  });
+};
+
+// ========== ADD PRODUCT ROUTE ==========
+router.post(
+  "/",
+
+  // Allow adding products during local development only
+  (req, res, next) => {
+    if (process.env.NODE_ENV !== "development") {
+      return res.status(403).json({
+        message: "Adding products is disabled",
+      });
+    }
+
+    next();
+  },
+
+  uploadImage,
+
+  async (req, res) => {
+    try {
+      // ========== GET PRODUCT DATA ==========
+      const { name, description, price, categorySlug } = req.body || {};
+
+      // Convert price from String to Number
+      const productPrice =
+        typeof price === "number" ||
+        (typeof price === "string" && price.trim() !== "")
+          ? Number(price)
+          : NaN;
+
+      // ========== VALIDATE PRODUCT DATA ==========
+      if (
+        typeof name !== "string" ||
+        !name.trim() ||
+        !Number.isFinite(productPrice) ||
+        productPrice < 0 ||
+        typeof categorySlug !== "string" ||
+        !categorySlug.trim() ||
+        (description !== undefined &&
+          typeof description !== "string")
+      ) {
+        await removeUploadedFile(req.file);
+
+        return res.status(400).json({
+          message: "Please enter valid product information",
+        });
+      }
+
+      // ========== FIND CATEGORY ==========
+      const category = await Category.findOne({
+        slug: categorySlug.trim().toLowerCase(),
+      });
+
+      if (!category) {
+        await removeUploadedFile(req.file);
+
+        return res.status(404).json({
+          message: "Category not found",
+        });
+      }
+
+      // ========== IMAGE PATH ==========
+      const imagePath = req.file
+        ? `/uploads/${req.file.filename}`
+        : "";
+
+      // ========== CREATE PRODUCT ==========
+      const newItem = await MenuItem.create({
+        name: name.trim(),
+        description: description?.trim() || "",
+        price: productPrice,
+        category: category._id,
+        image: imagePath,
+        available: true,
+      });
+
+      await newItem.populate("category", "name slug");
+
+      // ========== SUCCESS RESPONSE ==========
+      res.status(201).json({
+        message: "Product added successfully!",
+        item: newItem,
+      });
+
+    } catch (error) {
+      await removeUploadedFile(req.file);
+
+      console.error("Error adding product:", error);
+
+      res.status(500).json({
+        message: "Failed to add product",
+      });
+    }
+  }
+);
+
+
+export default router;
