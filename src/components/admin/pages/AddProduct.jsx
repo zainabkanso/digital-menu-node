@@ -168,13 +168,7 @@ function AddProduct() {
 
   return (
     <section className="admin-add-product">
-      {/* ========== PAGE HEADER ========== */}
-      <div className="admin-section-heading">
-        <div>
-          <h2>Add New Product</h2>
-          <p>Create a new item for your restaurant menu.</p>
-        </div>
-      </div>
+     
 
       {/* ========== PRODUCT FORM ========== */}
       <form className="admin-product-form" onSubmit={handleSubmit}>

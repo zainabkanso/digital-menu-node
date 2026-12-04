@@ -56,11 +56,11 @@ function Navbar() {
             </li>
           </ul>
 
-          {/* Cart - functionality added later */}
+          {/* Cart - functionality added later
           <div className="cart-display">
             <i className="bi bi-cart3"></i>
             <span className="cart-count">0</span>
-          </div>
+          </div> */}
 
         </div>
       </div>

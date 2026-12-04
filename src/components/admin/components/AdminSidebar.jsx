@@ -32,14 +32,14 @@ function AdminSidebar({ activePage }) {
           <i className="bi bi-plus-circle"></i>
           <span>Add Product</span>
         </a>
-
+{/* 
         <a
           href="?admin=1&page=orders"
           className={activePage === "orders" ? "active" : ""}
         >
           <i className="bi bi-bag-check"></i>
           <span>Orders</span>
-        </a>
+        </a> */}
 
         
       </nav>

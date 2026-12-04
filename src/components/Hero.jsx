@@ -38,10 +38,6 @@ function Hero() {
             <i className="bi bi-arrow-right ms-2"></i>
           </a>
 
-          <a href="#menu" className="btn hero-secondary">
-            <i className="bi bi-cart3 me-2"></i>
-            Order Now
-          </a>
         </div>
 
       </div>

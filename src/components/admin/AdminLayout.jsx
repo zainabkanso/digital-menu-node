@@ -5,7 +5,6 @@ import AdminHeader from "./components/AdminHeader";
 import Dashboard from "./pages/Dashboard";
 import ManageMenu from "./pages/ManageMenu";
 import AddProduct from "./pages/AddProduct";
-import Orders from "./pages/Orders";
 
 import "./Admin.css";
 
@@ -20,8 +19,7 @@ function AdminLayout() {
   const pages = [
     "dashboard",
     "menu",
-    "add-product",
-    "orders"
+    "add-product"
   ];
 
   // Check if requested page is valid
@@ -44,11 +42,6 @@ function AdminLayout() {
     "add-product": {
       title: "Add New Product",
       description: "Create a new restaurant menu item."
-    },
-
-    orders: {
-      title: "Orders Management",
-      description: "Track and manage customer orders."
     }
   };
 
@@ -71,8 +64,6 @@ function AdminLayout() {
         {page === "menu" && <ManageMenu />}
 
         {page === "add-product" && <AddProduct />}
-
-        {page === "orders" && <Orders />}
 
       </main>
 

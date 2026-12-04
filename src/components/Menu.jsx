@@ -65,80 +65,104 @@ function Menu() {
     };
   }, []);
 
-  // ========== GET MENU ITEMS FROM MONGODB ==========
+  
+ // ========== GET MENU ITEMS FROM MONGODB ==========
+useEffect(() => {
+  let ignore = false;
+  let isFetching = false;
 
-  useEffect(() => {
-    let ignore = false;
+  const controller = new AbortController();
 
-    const getMenuItems = async () => {
+  const getMenuItems = async (isInitialLoad = false) => {
+    // Prevent overlapping requests
+    if (isFetching) return;
+
+    isFetching = true;
+
+    // Show loading only for initial fetch
+    if (isInitialLoad) {
       setLoading(true);
       setError("");
+    }
 
-      try {
-        // Create URL parameters
-        const params = new URLSearchParams();
+    try {
+      // Create URL parameters
+      const params = new URLSearchParams();
 
-        if (selectedCategory !== "all") {
-          params.set("category", selectedCategory);
-        }
+      if (selectedCategory !== "all") {
+        params.set("category", selectedCategory);
+      }
 
-        if (searchTerm.trim()) {
-          params.set("search", searchTerm.trim());
-        }
+      if (searchTerm.trim()) {
+        params.set("search", searchTerm.trim());
+      }
 
-        // Send GET request to Node.js
-        const response = await fetch(
-          `${API_URL}/items?${params.toString()}`
+      // Send GET request to Node.js
+      const response = await fetch(
+        `${API_URL}/items?${params.toString()}`,
+        { signal: controller.signal }
+      );
+
+      if (!response.ok) {
+        throw new Error("Cannot load menu items");
+      }
+
+      const data = await response.json();
+
+      // Convert MongoDB data to MenuCard format
+      if (!ignore) {
+        setMenuItems(
+          data.map((item) => ({
+            ...item,
+            id: item._id,
+            category: item.category?.name || "",
+
+            // Convert image path to full backend URL
+            image: item.image?.startsWith("/uploads/")
+              ? `${BACKEND_URL}${item.image}`
+              : item.image || "",
+          }))
         );
 
-        if (!response.ok) {
-          throw new Error("Cannot load menu items");
-        }
+        setError("");
+      }
 
-        const data = await response.json();
+    } catch (error) {
+      if (!ignore && error.name !== "AbortError") {
+        console.error(error);
 
-        // Convert MongoDB data to MenuCard format
-        if (!ignore) {
-          setMenuItems(
-            data.map((item) => ({
-              ...item,
-
-              // Convert MongoDB _id to id
-              id: item._id,
-
-              // Get category name
-              category: item.category?.name || "",
-
-              // ========== PRODUCT IMAGE URL ==========
-              // Convert uploaded image path to full backend URL
-              image: item.image?.startsWith("/uploads/")
-                ? `${BACKEND_URL}${item.image}`
-                : item.image || ""
-            }))
-          );
-        }
-
-      } catch (error) {
-        if (!ignore) {
-          console.error(error);
+        if (isInitialLoad) {
           setError("Failed to load menu items.");
           setMenuItems([]);
         }
-
-      } finally {
-        if (!ignore) {
-          setLoading(false);
-        }
       }
-    };
 
-    getMenuItems();
+    } finally {
+      isFetching = false;
 
-    return () => {
-      ignore = true;
-    };
+      if (!ignore && isInitialLoad) {
+        setLoading(false);
+      }
+    }
+  };
 
-  }, [selectedCategory, searchTerm]);
+  // ========== INITIAL FETCH ==========
+  getMenuItems(true);
+
+  // ========== AUTO REFRESH EVERY 5 SECONDS ==========
+  const intervalId = setInterval(() => {
+    getMenuItems(false);
+  }, 5000);
+
+  // ========== CLEANUP ==========
+  return () => {
+    ignore = true;
+    clearInterval(intervalId);
+    controller.abort();
+  };
+
+}, [selectedCategory, searchTerm]);
+
 
   // ========== JSX ==========
 
