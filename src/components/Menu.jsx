@@ -48,8 +48,8 @@ function Menu() {
 
         if (!ignore) {
           setCategories([
-            { name: "All", slug: "all" },
-            ...data
+            { name: "All", slug: "all" }, //zdt option l all 
+            ...data // hon yaani am o3rod drinks ..
           ]);
         }
 
@@ -100,7 +100,7 @@ useEffect(() => {
       // Send GET request to Node.js
       const response = await fetch(
         `${API_URL}/items?${params.toString()}`,
-        { signal: controller.signal }
+        { signal: controller.signal } //nlghi l fetch eza m elo aaze
       );
 
       if (!response.ok) {
@@ -196,7 +196,7 @@ useEffect(() => {
             />
           </div>
         </div>
-
+{console.log("CATEGORIES:", categories)}
         {/* CATEGORIES */}
         <div className="menu-categories">
 
@@ -235,9 +235,9 @@ useEffect(() => {
             <p>{error}</p>
           </div>
 
-        ) : menuItems.length > 0 ? (
+        ) : 
+menuItems.length > 0 ? (
           <div className="row g-4">
-
             {menuItems.map((item) => (
               <MenuCard
                 key={item._id}

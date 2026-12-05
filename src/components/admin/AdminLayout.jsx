@@ -58,8 +58,8 @@ function AdminLayout() {
           title={pageInfo[page].title}
           description={pageInfo[page].description}
         />
-
-        {page === "dashboard" && <Dashboard />}
+{/* conditional rendering */}
+        {page === "dashboard" && <Dashboard />} 
 
         {page === "menu" && <ManageMenu />}
 

@@ -29,7 +29,7 @@ function MenuCard({ item }) {
             <span className="badge bg-secondary position-absolute top-0 end-0 m-2">
               Unavailable
             </span>
-          )}
+          )} // conditional rendering
         </div>
 
         {/* Food Details */}

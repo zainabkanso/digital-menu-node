@@ -7,6 +7,10 @@ const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 const BACKEND_URL = API_URL.replace(/\/api\/?$/, "");
 
 function ManageMenu() {
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [categories, setCategories] = useState([]);
+
   // ========== STATES ==========
   const [menuItems, setMenuItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -118,6 +122,8 @@ function ManageMenu() {
       setMenuItems((prevItems) =>
         prevItems.filter((product) => product._id !== item._id),
       );
+      //. I use filter to create a new array containing all products except the deleted one,
+      // by comparing their IDs
 
       // ========== SUCCESS MESSAGE ==========
       setSuccess(data.message || "Product deleted successfully!");
@@ -178,12 +184,41 @@ function ManageMenu() {
     }
   };
 
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const response = await fetch(`${API_URL}/categories`);
+
+        if (!response.ok) {
+          throw new Error("Failed to fetch categories");
+        }
+
+        const data = await response.json();
+        setCategories(data);
+      } catch (error) {
+        console.error(error);
+      }
+    };
+
+    fetchCategories();
+  }, []);
+// hyde btaaml filtering ll menu itrm l aamltln fetch
+  const filteredItems = menuItems.filter((item) => { 
+  const matchesSearch = item.name
+    .toLowerCase()
+    .includes(searchTerm.trim().toLowerCase());
+
+  const matchesCategory =
+    selectedCategory === "all" ||
+    item.categorySlug === selectedCategory;
+
+  return matchesSearch && matchesCategory;
+});
+
   return (
     <section className="admin-manage-menu">
       {/* ========== PAGE HEADER ========== */}
       <div className="admin-section-heading">
-       
-
         {/* Add Product Navigation */}
         <button
           className="admin-add-btn"
@@ -199,28 +234,31 @@ function ManageMenu() {
 
       {/* ========== PRODUCTS CONTAINER ========== */}
       <div className="admin-menu-panel">
-        {/* Search and Filter - UI Only */}
         <div className="admin-menu-toolbar">
           <div className="admin-search">
             <i className="bi bi-search"></i>
 
             <input
               type="text"
+              className="form-control"
               placeholder="Search products..."
-              aria-label="Search products"
-              disabled
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
 
           <select
-            className="admin-category-select"
-            aria-label="Filter category"
-            disabled
+            className="form-select"
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
           >
-            <option>All Categories</option>
-            <option>Food</option>
-            <option>Drinks</option>
-            <option>Desserts</option>
+            <option value="all">All Categories</option>
+
+            {categories.map((category) => (
+              <option key={category._id} value={category.slug}>
+                {category.name}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -246,12 +284,12 @@ function ManageMenu() {
                 <tr>
                   <td colSpan="5">{error}</td>
                 </tr>
-              ) : menuItems.length === 0 ? (
+              ) : filteredItems.length === 0 ? (
                 <tr>
                   <td colSpan="5">No products found.</td>
                 </tr>
               ) : (
-                menuItems.map((item) => (
+                filteredItems.map((item) => (
                   <tr key={item._id}>
                     {/* Product Image and Name */}
                     <td>
@@ -337,9 +375,11 @@ function ManageMenu() {
                       >
                         {updatingId === item._id
                           ? "Updating..."
-                          : item.available
+                          : // else
+                            item.available
                             ? "Available"
                             : "Unavailable"}
+                        {/* nesteted ternary */}
                       </button>
                     </td>
                   </tr>
@@ -362,14 +402,15 @@ function ManageMenu() {
           {deleteError}
         </div>
       )}
-{/* ========== AVAILABILITY ERROR MESSAGE ========== */}
-{availabilityError && (
-  <div className="alert alert-danger mt-3" role="alert">
-    {availabilityError}
-  </div>
-)}
+      {/* ========== AVAILABILITY ERROR MESSAGE ========== */}
+      {availabilityError && (
+        <div className="alert alert-danger mt-3" role="alert">
+          {availabilityError}
+        </div>
+      )}
       {/* ========== EDIT PRODUCT DIALOG ========== */}
-      {editingItem && ( //Conditional Rendering
+      {/* conditional rendering */}
+      {editingItem && (
         <EditProduct
           item={editingItem}
           onClose={() => setEditingItem(null)}

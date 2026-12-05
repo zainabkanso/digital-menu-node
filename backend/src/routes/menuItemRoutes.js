@@ -69,7 +69,7 @@ router.get("/", async (req, res) => {
 
     // ========== GET PRODUCTS FROM MONGODB ==========
     const items = await MenuItem.find(filter)
-      .populate("category", "name slug") 
+      .populate("category", "name slug") //yaani jble kl she aan l category w kl she teb3 aana (id,name, ..)
       .sort({ createdAt: -1 });
 
     // Send products as JSON
